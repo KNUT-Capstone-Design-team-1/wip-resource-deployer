@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { writeAtomicFile } from "../../utils/atomic_file";
 import { RESOURCE_DIRECTORY } from "../../utils/paths";
 import { IUnifiedSearchData } from "./types/unified_search";
 
@@ -13,14 +14,9 @@ const FAILED_DIRECTORY = path.join(
  * 검색 실패 레코드 저장
  */
 export async function writeFailedData(record: IUnifiedSearchData) {
-  const directory = FAILED_DIRECTORY;
-
-  await fs.promises.mkdir(directory, { recursive: true });
-
-  await fs.promises.writeFile(
-    path.join(directory, record.ITEM_SEQ + ".json"),
+  await writeAtomicFile(
+    path.join(FAILED_DIRECTORY, record.ITEM_SEQ + ".json"),
     JSON.stringify(record, null, 2),
-    "utf8",
   );
 }
 

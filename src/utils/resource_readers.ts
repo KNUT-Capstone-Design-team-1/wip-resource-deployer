@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import fs from "node:fs";
 
 import * as XLSX from "xlsx";
@@ -58,7 +59,7 @@ export async function readExcelContents(fileName: string) {
  * CSV 디코딩·로드
  */
 export async function readCsvContents(fileName: string) {
-  const buffer = fs.readFileSync(fileName);
+  const buffer = await fs.promises.readFile(fileName);
   const csvString = decodeCsvBuffer(buffer);
   const fileContents = (await new Converter().fromString(
     csvString,
@@ -78,12 +79,8 @@ export function decodeCsvBuffer(buffer: Buffer) {
     return buffer.toString("utf8").slice(1);
   }
 
-  const utf8String = iconvLite.decode(buffer, "utf-8");
-
-  const isValidUtf8 = !utf8String.includes("\uFFFD");
-
-  if (isValidUtf8) {
-    return utf8String;
+  if (isUtf8(buffer)) {
+    return buffer.toString("utf8");
   }
 
   return iconvLite.decode(buffer, "euc-kr");

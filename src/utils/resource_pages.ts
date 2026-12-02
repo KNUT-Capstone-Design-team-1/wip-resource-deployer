@@ -103,12 +103,12 @@ export async function createResourcePages(
         files[encoding] = {
           path: objectPath,
           bytes: bytes.length,
-          sha256: sha256(bytes),
+          sha256: encoding === "identity" ? hash : sha256(bytes),
         };
       }
       pages.push({
         bodyLength: body.length,
-        etag: `W/"${createHash("sha256").update(body).digest("base64")}"`,
+        etag: `W/"${Buffer.from(hash, "hex").toString("base64")}"`,
         files,
       });
     }

@@ -75,7 +75,7 @@ async function rotatePublishedResources(
 
 async function verifyUpload(file: File, expected: Buffer) {
   const [actual] = await file.download({ decompress: false });
-  if (actual.length !== expected.length || hash(actual) !== hash(expected)) {
+  if (!actual.equals(expected)) {
     throw new Error(`Uploaded resource checksum mismatch: ${file.name}`);
   }
 }

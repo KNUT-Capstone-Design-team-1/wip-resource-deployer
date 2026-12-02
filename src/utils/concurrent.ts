@@ -14,6 +14,7 @@ export async function mapConcurrent<T, R>(
   const results: R[] = new Array(items.length);
   let nextIndex = 0;
   let hasFailed = false;
+  let firstError: unknown;
 
   /**
    * 대기 작업 순차 처리
@@ -25,9 +26,10 @@ export async function mapConcurrent<T, R>(
       try {
         results[index] = await transform(items[index], index);
       } catch (error) {
-        hasFailed = true;
-
-        throw error;
+        if (!hasFailed) {
+          hasFailed = true;
+          firstError = error;
+        }
       }
     }
   }
@@ -36,5 +38,6 @@ export async function mapConcurrent<T, R>(
     Array.from({ length: Math.min(limit, items.length) }, worker),
   );
 
+  if (hasFailed) throw firstError;
   return results;
 }

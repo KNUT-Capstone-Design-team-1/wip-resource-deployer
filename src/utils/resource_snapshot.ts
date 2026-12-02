@@ -78,15 +78,21 @@ export async function prepareResourceSnapshot(
       if (!page.files || Object.keys(page.files).length !== encodings.length) {
         throw new Error("Invalid page encodings");
       }
+      const identity = page.files.identity;
+      if (
+        !identity ||
+        !/^[a-f0-9]{64}$/.test(identity.sha256) ||
+        page.bodyLength !== identity.bytes ||
+        page.etag !==
+          `W/"${Buffer.from(identity.sha256, "hex").toString("base64")}"`
+      )
+        throw new Error("Invalid page metadata");
       for (const encoding of encodings) {
         const file = page.files[encoding];
         if (
           !file ||
-          !file.path.startsWith(`resource-pages/${tableName}/`) ||
-          !/^resource-pages\/[a-z_]+\/[a-f0-9]{64}\.(identity|br|gzip|deflate)$/.test(
-            file.path,
-          ) ||
-          !file.path.endsWith(`.${encoding}`) ||
+          file.path !==
+            `resource-pages/${tableName}/${identity.sha256}.${encoding}` ||
           !Number.isSafeInteger(file.bytes) ||
           file.bytes < 0 ||
           !/^[a-f0-9]{64}$/.test(file.sha256)
@@ -105,9 +111,7 @@ export async function prepareResourceSnapshot(
       );
       if (
         page.bodyLength !== expected.length ||
-        page.files.identity.sha256 !== hash(expected) ||
-        page.etag !==
-          `W/"${createHash("sha256").update(expected).digest("base64")}"`
+        identity.sha256 !== hash(expected)
       ) {
         throw new Error(
           `${tableName}.json does not match the prepared snapshot`,

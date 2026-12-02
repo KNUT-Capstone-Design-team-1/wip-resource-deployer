@@ -1,3 +1,4 @@
+import { mapConcurrent } from "../../utils/concurrent";
 import logger from "../../utils/logger";
 import type { SearchPill } from "./types/unified_search";
 import type { IUnifiedSearchData } from "./types/unified_search";
@@ -31,41 +32,30 @@ export async function createSearchRecord(
  * 검색 배치 저장·실패 기록
  */
 async function saveBatch(records: IUnifiedSearchData[]) {
+  let failedRecords: IUnifiedSearchData[];
   try {
     await upsert(records);
-    for (const record of records.filter(hasMissingDocuments)) {
-      await writeFailedData(record);
-    }
-    return records.filter(hasMissingDocuments).length;
+    failedRecords = records.filter(hasMissingDocuments);
   } catch (error) {
     logger.error(
       "[UNIFIED-SEARCH] Failed to upsert batch. %s",
-      error.stack || error,
+      error instanceof Error ? error.stack : error,
     );
-
-    for (const record of records) {
-      await writeFailedData(record);
-    }
-    return records.length;
+    failedRecords = records;
   }
+  for (const record of failedRecords) await writeFailedData(record);
+  return failedRecords.length;
 }
 
 /**
  * 검색 배치 변환·저장
  */
 async function processBatch(pills: SearchPill[]) {
-  const records: IUnifiedSearchData[] = [];
-
-  for (let start = 0; start < pills.length; start += DOCUMENT_CONCURRENCY) {
-    records.push(
-      ...(await Promise.all(
-        pills
-          .slice(start, start + DOCUMENT_CONCURRENCY)
-          .map(createSearchRecord),
-      )),
-    );
-  }
-
+  const records = await mapConcurrent(
+    pills,
+    DOCUMENT_CONCURRENCY,
+    createSearchRecord,
+  );
   return saveBatch(records);
 }
 
